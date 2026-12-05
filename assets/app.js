@@ -90,9 +90,9 @@ function baseStyle() {
     ],
   };
 }
-let lastPal = null;
+let lastPal = null, styleReady = false;
 function applyLight(ms, force) {
-  if (!map || !map.isStyleLoaded()) return;
+  if (!map || !styleReady) return;
   const s = sunPos(ms);
   const key = Math.round(s.alt*2);
   if (!force && key === lastPal) return;
@@ -607,7 +607,7 @@ async function boot() {
     map.addLayer({id:'mrt-st', type:'circle', source:'mrt-st', minzoom:11.5, paint:{'circle-color':'#ffffff', 'circle-radius':['interpolate',['linear'],['zoom'],11.5,2,16,6], 'circle-stroke-color':['get','c'], 'circle-stroke-width':['interpolate',['linear'],['zoom'],11.5,1.2,16,3]}});
     map.addLayer({id:'mrt-st-label', type:'symbol', source:'mrt-st', minzoom:13.2, layout:{'text-field':['get', isEn() ? 'en' : 'zh'], 'text-font':['Noto Sans Regular'], 'text-size':12, 'text-offset':[0, 1.1], 'text-anchor':'top', 'text-max-width':7}, paint:{'text-color':'#f4f1ff', 'text-halo-color':'#15122a', 'text-halo-width':1.4}});
     for (const k in S.layers) setVis(k, S.layers[k]);
-    applyLight(Date.now(), true);
+    styleReady = true; applyLight(Date.now(), true);
     for (const id of ['train-box','train-dot','mrt-st','bus','yb','stops']) {
       map.on('mouseenter', id, () => map.getCanvas().style.cursor = 'pointer');
       map.on('mouseleave', id, () => map.getCanvas().style.cursor = '');
