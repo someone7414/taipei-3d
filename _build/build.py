@@ -20,6 +20,12 @@ CONFIG = {
     ],
 }
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def ver(rel):
+    import hashlib
+    with open(os.path.join(ROOT, rel), "rb") as f:
+        return hashlib.sha1(f.read()).hexdigest()[:8]
 BLOB = "https://tcgbusfs.blob.core.windows.net/blobbus/"
 
 
@@ -102,7 +108,7 @@ def head(title, desc, path, extra=""):
 <meta name="theme-color" content="#13102a">
 <link rel="icon" href="{'../' * path.count('/')}assets/icon.svg" type="image/svg+xml">
 {LANG_INIT}
-{extra}<link rel="stylesheet" href="{'../' * path.count('/')}assets/style.css">
+{extra}<link rel="stylesheet" href="{'../' * path.count('/')}assets/style.css?v={ver('assets/style.css')}">
 </head>"""
 
 
@@ -206,7 +212,7 @@ def index_html():
 </div>
 <script>window.BASIN={{repo:"{CONFIG['repo']}"}};</script>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@{ml}/dist/maplibre-gl.js"></script>
-<script src="assets/app.js" defer></script>
+<script src="assets/app.js?v={ver('assets/app.js')}" defer></script>
 {BMC}
 </body>
 </html>
