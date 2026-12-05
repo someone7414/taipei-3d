@@ -58,7 +58,7 @@ function sunPos(ms) {
 }
 
 /* ---------- time ---------- */
-const S = {mode:'live', day:0, minute:0, playing:false, sim:Date.now(), layers:{mrt:1, yb:1, bus:1, air:0, stops:0}};
+const S = {mode:'live', day:0, minute:0, playing:false, sim:Date.now(), layers:{mrt:1, yb:1, bus:1, air:0, stops:0, cams:0}};
 const tp = ms => { const d = new Date(ms + TZ); return {y:d.getUTCFullYear(), mo:d.getUTCMonth(), da:d.getUTCDate(), dow:d.getUTCDay(), sec:d.getUTCHours()*3600 + d.getUTCMinutes()*60 + d.getUTCSeconds()}; };
 const dateKey = ms => { const t = tp(ms); return `${t.y}-${String(t.mo+1).padStart(2,'0')}-${String(t.da).padStart(2,'0')}`; };
 const dayStart = ms => { const t = tp(ms); return ms - t.sec*1000 - (ms % 1000); };
@@ -205,7 +205,7 @@ async function gz(url) {
   if (!r.ok) throw new Error(r.status);
   return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text());
 }
-const D = {yb:null, ybTime:null, buses:new Map(), busTime:0, routes:null, stops:null, est:null, estTime:0, air:null, wx:null, replay:{}};
+const D = {cams:null, yb:null, ybTime:null, buses:new Map(), busTime:0, routes:null, stops:null, est:null, estTime:0, air:null, wx:null, replay:{}};
 
 async function loadYB() {
   try {
@@ -256,6 +256,13 @@ async function loadStops() {
     map.getSource('stops').setData({type:'FeatureCollection', features: D.stops.map((s, i) => ({type:'Feature', properties:{i}, geometry:{type:'Point', coordinates:s[2]}}))});
     if (!D.routes) await loadRoutes();
   } catch (e) {}
+}
+async function loadCams() {
+  if (D.cams) return;
+  try {
+    D.cams = await (await fetch('assets/data/cams.json')).json();
+    map.getSource('cams').setData({type:'FeatureCollection', features: D.cams.map((c, i) => ({type:'Feature', properties:{i, k:c[1]}, geometry:{type:'Point', coordinates:[c[2], c[3]]}}))});
+  } catch (e) { D.cams = null; }
 }
 async function loadEst() {
   if (D.est && Date.now() - D.estTime < 30000) return D.est;
@@ -412,7 +419,7 @@ async function drawSpark() {
 }
 
 /* ---------- layers ---------- */
-const LAYER_IDS = {mrt:['mrt-line','mrt-casing','mrt-st','mrt-st-label','train-box','train-dot'], yb:['yb'], bus:['bus'], air:['air'], stops:['stops']};
+const LAYER_IDS = {mrt:['mrt-line','mrt-casing','mrt-st','mrt-st-label','train-box','train-dot'], yb:['yb'], bus:['bus'], air:['air'], stops:['stops'], cams:['cams']};
 function setVis(k, on) { for (const id of LAYER_IDS[k]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }
 $$('[data-layer]').forEach(b => {
   const k = b.dataset.layer; b.setAttribute('aria-pressed', !!S.layers[k]);
@@ -422,6 +429,7 @@ $$('[data-layer]').forEach(b => {
     setVis(k, S.layers[k]);
     if (k === 'stops' && S.layers[k]) { loadStops(); if (map.getZoom() < 15) map.easeTo({zoom:15.5, duration: reduceMotion ? 0 : 900}); }
     if (k === 'air' && S.layers[k] && !D.air) loadAir();
+    if (k === 'cams' && S.layers[k]) loadCams();
   });
 });
 
@@ -431,18 +439,20 @@ let sheetRender = null;
 const spring = {y:0, v:0, target:0, raf:0};
 function animateSheet(to, v0=0) {
   spring.target = to; spring.v = v0; cancelAnimationFrame(spring.raf);
-  if (reduceMotion) { spring.y = to; sheet.style.transform = `translateY(${to}px)`; return; }
+  if (reduceMotion) { spring.y = to; sheet.style.transform = `translateY(${to}px)`; if (to > 0) { sheet.hidden = true; sheetRender = null; sheetBody.innerHTML = ''; clearInterval(camTimer); } return; }
   const k = Math.pow(2*Math.PI/0.32, 2), c = 2*0.86*Math.sqrt(k); let last = performance.now();
   const step = now => {
     const dt = Math.min(0.032, (now - last)/1000); last = now;
     const a = -k*(spring.y - spring.target) - c*spring.v; spring.v += a*dt; spring.y += spring.v*dt;
     sheet.style.transform = `translateY(${spring.y}px)`;
     if (Math.abs(spring.v) > 2 || Math.abs(spring.y - spring.target) > .5) spring.raf = requestAnimationFrame(step);
-    else { spring.y = spring.target; sheet.style.transform = `translateY(${spring.y}px)`; if (spring.target > 0) { sheet.hidden = true; sheetRender = null; } }
+    else { spring.y = spring.target; sheet.style.transform = `translateY(${spring.y}px)`; if (spring.target > 0) { sheet.hidden = true; sheetRender = null; sheetBody.innerHTML = ''; clearInterval(camTimer); } }
   };
   spring.raf = requestAnimationFrame(step);
 }
+let camTimer = 0;
 function openSheet(render) {
+  clearInterval(camTimer);
   sheetRender = render; render();
   if (sheet.hidden) { sheet.hidden = false; spring.y = sheet.offsetHeight + 40; sheet.style.transform = `translateY(${spring.y}px)`; }
   animateSheet(0);
@@ -538,6 +548,20 @@ async function showStop(i) {
   try { const est = await loadEst(); sheetRender = () => render(est); render(est); } catch (e) {}
 }
 
+const CAM_SRC = {t:['臺北市交通管制工程處','Taipei City Traffic Engineering Office'], n:['新北市政府交通局','New Taipei City Transportation Dept.'], f:['交通部高速公路局','Freeway Bureau'], h:['交通部公路局','Highway Bureau']};
+function showCam(i) {
+  const c = D.cams[i]; const [id, k, , , name, url] = c;
+  let media;
+  if (k === 't') media = `<div class="cam-view"><iframe src="${esc(url)}" title="${esc(name)}" loading="lazy" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin"></iframe></div>`;
+  else if (k === 'f' || k === 'h') media = `<div class="cam-view"><img src="${esc(url)}${k === 'h' ? '?t=' + Date.now() : ''}" alt="${esc(name)}" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('cam-off')"><p class="cam-off-msg">${L('影像暫時無法載入', 'The camera is not responding right now')}</p></div>`;
+  else media = `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">${L('在新北市網站開啟影像', 'Open on the New Taipei site')}</a>`;
+  openSheet(() => {
+    sheetBody.innerHTML = `<p class="kicker">${L('交通攝影機', 'Traffic camera')} · ${esc(id)}</p><h2>${esc(name)}</h2>${media}
+      <p class="note">${L('官方公開路況影像，來源：', 'Official public road camera from ')}${esc(L(CAM_SRC[k][0], CAM_SRC[k][1]))}${L('。', '.')}</p>`;
+  });
+  if (k === 'h') camTimer = setInterval(() => { const im = sheetBody.querySelector('.cam-view img'); if (im) im.src = url + '?t=' + Date.now(); }, 15000);
+}
+
 /* ---------- places & tour ---------- */
 const PLACES = [
   {zh:'台北 101', en:'Taipei 101', c:[121.5645, 25.0340], z:15.6, p:66, b:-30},
@@ -605,21 +629,26 @@ async function boot() {
       'circle-stroke-color':'#e9f6ff', 'circle-stroke-width':['interpolate',['linear'],['zoom'],10,0,15,1.4]}});
     map.addSource('stops', {type:'geojson', data:{type:'FeatureCollection', features:[]}});
     map.addLayer({id:'stops', type:'circle', source:'stops', minzoom:14.5, layout:{visibility:'none'}, paint:{'circle-color':'#f4f1ff', 'circle-radius':['interpolate',['linear'],['zoom'],14.5,2.5,18,6], 'circle-stroke-color':'#3d3470', 'circle-stroke-width':1.2}});
+    map.addSource('cams', {type:'geojson', data:{type:'FeatureCollection', features:[]}});
+    map.addLayer({id:'cams', type:'circle', source:'cams', minzoom:10.5, layout:{visibility:'none'}, paint:{
+      'circle-color':'#ff9fbf', 'circle-radius':['interpolate',['linear'],['zoom'],10.5,2.4,16,6.5],
+      'circle-stroke-color':'#2a1530', 'circle-stroke-width':['interpolate',['linear'],['zoom'],10.5,.6,16,1.6]}});
     map.addLayer({id:'mrt-st', type:'circle', source:'mrt-st', minzoom:11.5, paint:{'circle-color':'#ffffff', 'circle-radius':['interpolate',['linear'],['zoom'],11.5,2,16,6], 'circle-stroke-color':['get','c'], 'circle-stroke-width':['interpolate',['linear'],['zoom'],11.5,1.2,16,3]}});
     map.addLayer({id:'mrt-st-label', type:'symbol', source:'mrt-st', minzoom:13.2, layout:{'text-field':['get', isEn() ? 'en' : 'zh'], 'text-font':['Noto Sans Regular'], 'text-size':12, 'text-offset':[0, 1.1], 'text-anchor':'top', 'text-max-width':7}, paint:{'text-color':'#f4f1ff', 'text-halo-color':'#15122a', 'text-halo-width':1.4}});
     for (const k in S.layers) setVis(k, S.layers[k]);
     styleReady = true; applyLight(Date.now(), true);
-    for (const id of ['train-box','train-dot','mrt-st','bus','yb','stops']) {
+    for (const id of ['train-box','train-dot','mrt-st','bus','yb','stops','cams']) {
       map.on('mouseenter', id, () => map.getCanvas().style.cursor = 'pointer');
       map.on('mouseleave', id, () => map.getCanvas().style.cursor = '');
     }
     map.on('click', e => {
-      const f = map.queryRenderedFeatures(e.point, {layers:['mrt-st','train-box','train-dot','stops','yb','bus'].filter(id => map.getLayoutProperty(id, 'visibility') !== 'none')})[0];
+      const f = map.queryRenderedFeatures(e.point, {layers:['mrt-st','cams','train-box','train-dot','stops','yb','bus'].filter(id => map.getLayoutProperty(id, 'visibility') !== 'none')})[0];
       if (!f) return;
       const id = f.layer.id, p = f.properties;
       if (id === 'mrt-st') showStation(p.zh);
       else if (id === 'train-box' || id === 'train-dot') showTrain(p);
       else if (id === 'stops') showStop(p.i);
+      else if (id === 'cams') showCam(p.i);
       else if (id === 'yb') showYB(p);
       else if (id === 'bus') showBus(p.k);
     });

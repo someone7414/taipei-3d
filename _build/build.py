@@ -75,6 +75,45 @@ def build_bus_index():
     print(f"bus index: {len(out)} stop locations, {len(r)} routes")
 
 
+TDX = "https://tdx.transportdata.tw/api/basic/v2/Road/Traffic/CCTV/"
+BBOX = (121.30, 24.85, 121.80, 25.30)
+
+
+def build_cams():
+    """cams.json: official public traffic cameras from the national TDX open data platform.
+    Row: [id, kind, lon, lat, name, url]; kind t=Taipei City (embeddable live page), f=freeway (MJPEG),
+    h=provincial highway (JPEG snapshot), n=New Taipei (link to the official viewer)."""
+    rows = []
+    try:
+        for kind, path in (("t", "City/Taipei"), ("n", "City/NewTaipei"), ("f", "Freeway"), ("h", "Highway")):
+            req = urllib.request.Request(TDX + path + "?%24format=JSON", headers={"User-Agent": "Mozilla/5.0 (basin-build)"})
+            with urllib.request.urlopen(req, timeout=90) as r:
+                cams = json.loads(r.read())["CCTVs"]
+            for c in cams:
+                lon, lat = c.get("PositionLon"), c.get("PositionLat")
+                if not lon or not (BBOX[0] < lon < BBOX[2] and BBOX[1] < lat < BBOX[3]):
+                    continue
+                url = c.get("VideoImageURL") if kind == "h" else c.get("VideoStreamURL")
+                if not url or not url.startswith("https://"):
+                    continue
+                if kind == "f":
+                    sec = c.get("RoadSection") or {}
+                    name = f'{c.get("RoadName", "")} {c.get("LocationMile", "")} {sec.get("Start", "")}–{sec.get("End", "")}'.strip()
+                elif kind == "t":
+                    name = c.get("RoadName", "")
+                else:
+                    name = c.get("SurveillanceDescription") or c.get("RoadName", "")
+                rows.append([c["CCTVID"], kind, round(lon, 5), round(lat, 5), name, url])
+    except Exception as e:
+        print("camera list fetch failed, keeping previous file:", e, file=sys.stderr)
+        return
+    if len(rows) < 300:
+        print("camera list looks too small, keeping previous file", file=sys.stderr)
+        return
+    write("assets/data/cams.json", json.dumps(rows, ensure_ascii=False, separators=(",", ":")))
+    print(f"cameras: {len(rows)}")
+
+
 E = html.escape
 BMC = ('<script data-name="BMC-Widget" data-cfasync="false" src="https://cdnjs.buymeacoffee.com/1.0.0/widget.prod.min.js" '
        f'data-id="{CONFIG["bmc_id"]}" data-description="Support me on Buy me a coffee!" data-message="" data-color="{CONFIG["bmc_color"]}" '
@@ -86,6 +125,7 @@ ICONS = {
     "bike": '<svg viewBox="0 0 24 24"><circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/><path d="M6 16l4-8h5l3 8M10 8l2 8h-6M14 5h2"/></svg>',
     "bus": '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 21v-3M16 21v-3"/><circle cx="8" cy="14.5" r=".6"/><circle cx="16" cy="14.5" r=".6"/></svg>',
     "air": '<svg viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/></svg>',
+    "cam": '<svg viewBox="0 0 24 24"><path d="M3 7l12-3 2 6-12 3z"/><path d="M9 12l1 4H5M17 8l4-1"/></svg>',
     "stop": '<svg viewBox="0 0 24 24"><path d="M12 21V9"/><rect x="7" y="3" width="10" height="7" rx="2"/></svg>',
     "tour": '<svg viewBox="0 0 24 24"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>',
 }
@@ -181,6 +221,7 @@ def index_html():
   {tog('bus', 'bus', '公車', 'Buses', True)}
   {tog('air', 'air', '空氣品質', 'Air quality', False)}
   {tog('stops', 'stop', '公車站牌', 'Bus stops', False)}
+  {tog('cams', 'cam', '交通攝影機', 'Traffic cameras', False)}
 </section>
 
 <aside id="sheet" class="glass" hidden aria-live="polite">
@@ -266,6 +307,7 @@ def about_page():
 <li>{zh_en('<b>YouBike 2.0</b>：每個站點目前可借車輛與空位，每 3 分鐘更新。空心紅圈代表沒車可借。', '<b>YouBike 2.0</b>: bikes and free docks at every station, refreshed every 3 minutes. A hollow red ring means no bikes left.')}</li>
 <li>{zh_en('<b>捷運列車</b>：台北捷運沒有公開即時列車位置，所以列車是依營運時間、尖離峰班距與站間距離推算出來的，會像真的列車一樣進站、停靠、出站。', '<b>MRT trains</b>: Taipei Metro does not publish live train positions, so trains are placed from service hours, peak and off-peak headways and distances between stations. They arrive, dwell and depart like the real thing, but they are estimates.')}</li>
 <li>{zh_en('<b>空氣品質</b>：盆地內 36 個格點的美國 AQI 與 PM2.5 模式估計值。', '<b>Air quality</b>: modelled US AQI and PM2.5 at 36 grid points across the basin.')}</li>
+<li>{zh_en('<b>交通攝影機</b>：臺北市、新北市、國道與省道的官方公開路況攝影機，清單來自交通部 TDX 運輸資料流通服務。點一下可看即時影像或快照；新北市的攝影機只能在新北市官方網站開啟。', '<b>Traffic cameras</b>: official public road cameras from Taipei City, New Taipei, the freeways and provincial highways, listed by the national TDX transport data platform. Tap one for its live view or snapshot. New Taipei cameras open on the city&#39;s own site.')}</li>
 <li>{zh_en('<b>光線</b>：太陽位置依時間計算，所以黃昏時建築會轉暖，入夜後城市變暗。', '<b>Light</b>: the sun is placed for the time on the clock, so buildings warm at dusk and the city goes dark at night.')}</li>
 </ul>
 <h2>{zh_en('回放一天', 'Replaying a day')}</h2>
@@ -275,6 +317,7 @@ def about_page():
 <li>{zh_en('臺北市政府交通局公車動態資訊與 YouBike 2.0 即時資料（臺北市資料大平臺，政府資料開放授權）', 'Taipei City bus dynamic information and YouBike 2.0 real-time data (data.taipei, Open Government Data License)')}</li>
 <li>{zh_en('空氣品質與天氣：Open-Meteo（CAMS 模式資料）', 'Air quality and weather: Open-Meteo (CAMS model data)')}</li>
 <li>{zh_en('3D 建築、道路與捷運路線：OpenStreetMap 貢獻者，圖磚由 OpenFreeMap 提供', '3D buildings, roads and MRT lines: OpenStreetMap contributors, tiles by OpenFreeMap')}</li>
+<li>{zh_en('交通攝影機：交通部 TDX 運輸資料流通服務，影像由臺北市交通管制工程處、新北市政府交通局、交通部高速公路局與公路局提供', 'Traffic cameras: MOTC TDX platform; video from Taipei City Traffic Engineering Office, New Taipei City Transportation Department, Freeway Bureau and Highway Bureau')}</li>
 <li>{zh_en('地圖引擎：MapLibre GL JS', 'Map engine: MapLibre GL JS')}</li>
 </ul>
 <p>{zh_en('本站與台北市政府、台北捷運公司無關。請勿以推算的列車時間作為搭車依據。', 'Basin is not affiliated with Taipei City Government or Taipei Metro. Do not rely on the estimated train times to catch a train.')}</p>"""
@@ -284,13 +327,14 @@ def about_page():
 def privacy_page():
     body = f"""<h1>{zh_en('隱私', 'Privacy')}</h1>
 <p class="lede">{zh_en('Basin 沒有帳號、沒有追蹤碼，也不收集個人資料。', 'Basin has no accounts, no analytics and collects no personal data.')}</p>
-<p>{zh_en('你的瀏覽器會直接向以下服務取得資料，它們會看到你的 IP 位址：OpenFreeMap（地圖圖磚與字型）、jsDelivr（地圖程式）、臺北市資料大平臺的 Azure 儲存空間（公車與 YouBike）、Open-Meteo（空氣與天氣）、GitHub（回放資料），以及 Buy Me a Coffee 小工具。', 'Your browser fetches data directly from these services, which see your IP address: OpenFreeMap (map tiles and fonts), jsDelivr (map library), the Taipei open data Azure storage (buses and YouBike), Open-Meteo (air and weather), GitHub (replay data) and the Buy Me a Coffee widget.')}</p>
+<p>{zh_en('你的瀏覽器會直接向以下服務取得資料，它們會看到你的 IP 位址：OpenFreeMap（地圖圖磚與字型）、jsDelivr（地圖程式）、臺北市資料大平臺的 Azure 儲存空間（公車與 YouBike）、Open-Meteo（空氣與天氣）、GitHub（回放資料）、你點開的交通攝影機所屬機關網站，以及 Buy Me a Coffee 小工具。', 'Your browser fetches data directly from these services, which see your IP address: OpenFreeMap (map tiles and fonts), jsDelivr (map library), the Taipei open data Azure storage (buses and YouBike), Open-Meteo (air and weather), GitHub (replay data), the agency site of any traffic camera you open and the Buy Me a Coffee widget.')}</p>
 <p>{zh_en('語言選擇只存在你自己的瀏覽器（localStorage）。', 'Your language choice is stored only in your own browser (localStorage).')}</p>"""
     write("privacy/index.html", page("privacy/", "隱私｜Basin", "Basin 不收集個人資料。", body))
 
 
 def main():
     build_bus_index()
+    build_cams()
     lines = json.load(open(os.path.join(ROOT, "assets/data/lines.json"), encoding="utf-8"))
     write("index.html", index_html())
     urls = [""] + lines_pages(lines) + ["about/", "privacy/"]
