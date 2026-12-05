@@ -552,7 +552,7 @@ const CAM_SRC = {t:['臺北市交通管制工程處','Taipei City Traffic Engine
 function showCam(i) {
   const c = D.cams[i]; const [id, k, , , name, url] = c;
   let media;
-  if (k === 't') media = `<div class="cam-view"><iframe src="${esc(url)}" title="${esc(name)}" loading="lazy" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin"></iframe></div>`;
+  if (k === 't') media = `<div class="cam-view"><iframe src="${esc(url)}" title="${esc(name)}" loading="lazy" scrolling="no" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin"></iframe></div>`;
   else if (k === 'f' || k === 'h') media = `<div class="cam-view"><img src="${esc(url)}${k === 'h' ? '?t=' + Date.now() : ''}" alt="${esc(name)}" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('cam-off')"><p class="cam-off-msg">${L('影像暫時無法載入', 'The camera is not responding right now')}</p></div>`;
   else media = `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">${L('在新北市網站開啟影像', 'Open on the New Taipei site')}</a>`;
   openSheet(() => {

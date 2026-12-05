@@ -137,6 +137,8 @@ html[data-sky="day"] .maplibregl-ctrl-attrib{background:rgba(250,248,243,.8)!imp
 .glass,.chip{transition:background-color .8s var(--ease),color .8s var(--ease),border-color .8s var(--ease)}
 @media (max-width:1000px){.legend{display:none}}
 
+@media (max-height:780px) and (min-width:761px){#sheet{top:16px;z-index:4;max-height:calc(100vh - 200px)}}
+
 /* ---------- small screens ---------- */
 @media (max-width:760px){
   .brand{top:10px;left:10px;right:10px;width:auto;padding:10px 12px}
