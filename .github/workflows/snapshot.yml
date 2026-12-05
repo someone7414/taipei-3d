@@ -30,7 +30,7 @@ jobs:
               git commit -q -m "Snapshot $(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M')"
               for t in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
             fi
-            [ "$i" -lt 17 ] && sleep 1200
+            if [ "$i" -lt 17 ]; then sleep 1200; fi
           done
       - name: Start the next run
         if: always()
