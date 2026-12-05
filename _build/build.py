@@ -166,7 +166,7 @@ def index_html():
 </section>
 
 <section class="overlay glass stats" aria-label="Now">
-  {stat('t-train', '#f3f0fb', '行駛中列車', 'Trains running', 'st-train')}
+  {stat('t-train', 'var(--ink-3)', '行駛中列車', 'Trains running', 'st-train')}
   {stat('t-bus', 'var(--bus)', '路上公車', 'Buses on road', 'st-bus')}
   {stat('t-bike', 'var(--bike)', '可借 YouBike', 'YouBikes docked', 'st-bike')}
   {stat('t-aqi', 'var(--accent)', '空氣品質 AQI', 'Air quality', 'st-aqi', '<small id="st-aqi-w"></small>')}
@@ -199,7 +199,7 @@ def index_html():
     <div class="track-wrap">
       <div class="track-head">
         <div class="seg" role="group" aria-label="Day"><button data-day="0" aria-pressed="true">{zh_en('今天', 'Today')}</button><button data-day="1" aria-pressed="false">{zh_en('昨天', 'Yesterday')}</button></div>
-        <div class="legend"><span><i style="background:rgba(240,236,255,.6)"></i>{zh_en('列車', 'Trains')}</span><span><i style="background:var(--bus)"></i>{zh_en('公車', 'Buses')}</span><span><i style="background:var(--bike)"></i>{zh_en('可借單車', 'Docked bikes')}</span></div>
+        <div class="legend"><span><i style="background:var(--ink-3)"></i>{zh_en('列車', 'Trains')}</span><span><i style="background:var(--bus)"></i>{zh_en('公車', 'Buses')}</span><span><i style="background:var(--bike)"></i>{zh_en('可借單車', 'Docked bikes')}</span></div>
         <span id="scrub-time">--:--</span>
       </div>
       <div id="scrub" role="slider" tabindex="0" aria-label="Time of day" aria-valuemin="0" aria-valuemax="1440" aria-valuenow="0">

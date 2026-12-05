@@ -110,7 +110,8 @@ function applyLight(ms, force) {
   map.setPaintProperty('place','text-halo-color',P.halo);
   try { map.setSky({'sky-color':P.sky, 'horizon-color':P.horizon, 'fog-color':P.fog, 'sky-horizon-blend':.5, 'horizon-fog-blend':.6, 'fog-ground-blend':.85, 'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,12,0]}); } catch (e) {}
   map.setLight({anchor:'map', color:P.light, intensity:P.li, position:[1.4, s.az, Math.max(25, Math.min(80, 90 - Math.max(s.alt, 5)))]});
-  document.documentElement.dataset.sky = s.alt >= 8 ? 'day' : s.alt >= -9 ? 'dusk' : 'night';
+  const sky = s.alt >= 8 ? 'day' : s.alt >= -9 ? 'dusk' : 'night';
+  if (document.documentElement.dataset.sky !== sky) { document.documentElement.dataset.sky = sky; setTimeout(drawSpark, 50); }
 }
 
 /* ---------- MRT simulation ---------- */
@@ -402,7 +403,7 @@ async function drawSpark() {
     g.strokeStyle = color; g.lineWidth = 1.5; g.lineJoin = 'round'; g.stroke();
   };
   const tr = []; for (let m = 0; m < 1440; m += 10) tr.push([m, trainsAt(base + m*60000).length]);
-  line(tr, 'rgba(240,236,255,.45)');
+  line(tr, getComputedStyle(document.documentElement).getPropertyValue('--ink-3').trim() || '#8c84ad');
   if (rp && rp.snaps) {
     const toM = s => { const [h, m] = s.t.split(':').map(Number); return h*60 + m; };
     line(rp.snaps.map(s => [toM(s), s.bus]), '#7cc8ff');
