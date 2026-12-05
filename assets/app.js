@@ -629,7 +629,7 @@ async function boot() {
     const q = new URLSearchParams(location.search).get('line');
     const ln = q && lines.find(l => l.id.toLowerCase() === q.toLowerCase());
     if (ln) { const xs = ln.path.map(p => p[0]), ys = ln.path.map(p => p[1]); map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], {padding:80, pitch:50, duration: reduceMotion ? 0 : 2500}); }
-    const setLH = () => document.documentElement.style.setProperty('--layers-h', ($('.layers').offsetHeight + 12) + 'px'); setLH(); addEventListener('resize', setLH);
+    const setLH = () => { const st = document.documentElement.style; st.setProperty('--layers-h', ($('.layers').offsetHeight + 12) + 'px'); st.setProperty('--brand-h', $('.brand').offsetHeight + 'px'); }; setLH(); addEventListener('resize', setLH);
     drawSpark(); loop();
     document.body.classList.add('ready');
   });
