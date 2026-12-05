@@ -592,15 +592,15 @@ async function boot() {
     map.addLayer({id:'train-box', type:'fill-extrusion', source:'trains', minzoom:12, paint:{'fill-extrusion-color':['get','c'], 'fill-extrusion-base':10, 'fill-extrusion-height':26, 'fill-extrusion-opacity':.95}});
     map.addLayer({id:'train-dot', type:'circle', source:'trains-pt', maxzoom:12.2, paint:{'circle-color':['get','c'], 'circle-radius':['interpolate',['linear'],['zoom'],9,2.2,12,4], 'circle-stroke-color':'#fff', 'circle-stroke-width':1}});
     map.addSource('yb', {type:'geojson', data:{type:'FeatureCollection', features:[]}});
-    map.addLayer({id:'yb', type:'circle', source:'yb', minzoom:11, paint:{
-      'circle-radius':['interpolate',['linear'],['zoom'],11,['*',.6,['sqrt',['get','tot']]],16,['*',1.9,['sqrt',['get','tot']]]],
+    map.addLayer({id:'yb', type:'circle', source:'yb', minzoom:11.5, paint:{
+      'circle-radius':['interpolate',['linear'],['zoom'],11.5,['*',.38,['sqrt',['get','tot']]],14,['*',.9,['sqrt',['get','tot']]],17,['*',2.2,['sqrt',['get','tot']]]],
       'circle-color':['case',['==',['get','rent'],0],'rgba(0,0,0,0)',['interpolate',['linear'],['get','r'],0,'#ff8f5c',.35,'#ffc94a',1,'#ffe9a3']],
       'circle-stroke-color':['case',['==',['get','rent'],0],'#ff6b7f','rgba(20,16,38,.55)'],
       'circle-stroke-width':['case',['==',['get','rent'],0],1.4,.6],
-      'circle-opacity':['interpolate',['linear'],['zoom'],11,.7,14,.95], 'circle-pitch-alignment':'map'}});
+      'circle-opacity':['interpolate',['linear'],['zoom'],11.5,.55,14,.95], 'circle-pitch-alignment':'map'}});
     map.addSource('bus', {type:'geojson', data:{type:'FeatureCollection', features:[]}});
     map.addLayer({id:'bus', type:'circle', source:'bus', paint:{
-      'circle-color':'#7cc8ff', 'circle-radius':['interpolate',['linear'],['zoom'],10,1.6,16,6],
+      'circle-color':'#7cc8ff', 'circle-radius':['interpolate',['linear'],['zoom'],10,1.3,13,2.4,16,6],
       'circle-stroke-color':'#e9f6ff', 'circle-stroke-width':['interpolate',['linear'],['zoom'],10,0,15,1.4]}});
     map.addSource('stops', {type:'geojson', data:{type:'FeatureCollection', features:[]}});
     map.addLayer({id:'stops', type:'circle', source:'stops', minzoom:14.5, layout:{visibility:'none'}, paint:{'circle-color':'#f4f1ff', 'circle-radius':['interpolate',['linear'],['zoom'],14.5,2.5,18,6], 'circle-stroke-color':'#3d3470', 'circle-stroke-width':1.2}});
