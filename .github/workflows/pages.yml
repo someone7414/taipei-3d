@@ -2,7 +2,7 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
-    paths-ignore: ["replay/**"]
+    paths-ignore: ["replay/**", ".github/workflows/snapshot.yml", "README.md"]
   schedule:
     - cron: "40 19 * * *"   # daily 03:40 Taipei: refresh the bus stop index
   workflow_dispatch:
@@ -12,7 +12,7 @@ permissions:
   id-token: write
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false   # cancelling a running deploy makes the next one fail
 jobs:
   deploy:
     runs-on: ubuntu-latest
