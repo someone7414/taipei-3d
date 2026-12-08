@@ -548,7 +548,7 @@ async function showStop(i) {
   try { const est = await loadEst(); sheetRender = () => render(est); render(est); } catch (e) {}
 }
 
-const CAM_SRC = {t:['臺北市交通管制工程處','Taipei City Traffic Engineering Office'], n:['新北市政府交通局','New Taipei City Transportation Dept.'], f:['交通部高速公路局','Freeway Bureau'], h:['交通部公路局','Highway Bureau']};
+const CAM_SRC = {t:['臺北市交通管制工程處','Taipei City Traffic Engineering Office'], n:['新北市政府交通局','New Taipei City Transportation Department'], f:['交通部高速公路局','Freeway Bureau'], h:['交通部公路局','Highway Bureau']};
 function showCam(i) {
   const c = D.cams[i]; const [id, k, , , name, url] = c;
   let media;
