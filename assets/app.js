@@ -439,20 +439,20 @@ let sheetRender = null;
 const spring = {y:0, v:0, target:0, raf:0};
 function animateSheet(to, v0=0) {
   spring.target = to; spring.v = v0; cancelAnimationFrame(spring.raf);
-  if (reduceMotion) { spring.y = to; sheet.style.transform = `translateY(${to}px)`; if (to > 0) { sheet.hidden = true; sheetRender = null; sheetBody.innerHTML = ''; clearInterval(camTimer); } return; }
+  if (reduceMotion) { spring.y = to; sheet.style.transform = `translateY(${to}px)`; if (to > 0) { sheet.hidden = true; sheetRender = null; sheetBody.innerHTML = ''; clearInterval(camTimer); stopCamPlayer(); camSeq++; } return; }
   const k = Math.pow(2*Math.PI/0.32, 2), c = 2*0.86*Math.sqrt(k); let last = performance.now();
   const step = now => {
     const dt = Math.min(0.032, (now - last)/1000); last = now;
     const a = -k*(spring.y - spring.target) - c*spring.v; spring.v += a*dt; spring.y += spring.v*dt;
     sheet.style.transform = `translateY(${spring.y}px)`;
     if (Math.abs(spring.v) > 2 || Math.abs(spring.y - spring.target) > .5) spring.raf = requestAnimationFrame(step);
-    else { spring.y = spring.target; sheet.style.transform = `translateY(${spring.y}px)`; if (spring.target > 0) { sheet.hidden = true; sheetRender = null; sheetBody.innerHTML = ''; clearInterval(camTimer); } }
+    else { spring.y = spring.target; sheet.style.transform = `translateY(${spring.y}px)`; if (spring.target > 0) { sheet.hidden = true; sheetRender = null; sheetBody.innerHTML = ''; clearInterval(camTimer); stopCamPlayer(); camSeq++; } }
   };
   spring.raf = requestAnimationFrame(step);
 }
 let camTimer = 0;
 function openSheet(render) {
-  clearInterval(camTimer);
+  clearInterval(camTimer); stopCamPlayer(); camSeq++;
   sheetRender = render; render();
   if (sheet.hidden) { sheet.hidden = false; spring.y = sheet.offsetHeight + 40; sheet.style.transform = `translateY(${spring.y}px)`; }
   animateSheet(0);
@@ -554,12 +554,48 @@ function showCam(i) {
   let media;
   if (k === 't') media = `<div class="cam-view"><iframe src="${esc(url)}" title="${esc(name)}" loading="lazy" scrolling="no" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin"></iframe></div>`;
   else if (k === 'f' || k === 'h') media = `<div class="cam-view"><img src="${esc(url)}${k === 'h' ? '?t=' + Date.now() : ''}" alt="${esc(name)}" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('cam-off')"><p class="cam-off-msg">${L('影像暫時無法載入', 'The camera is not responding right now')}</p></div>`;
-  else media = `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">${L('在新北市網站開啟影像', 'Open on the New Taipei site')}</a>`;
+  else media = `<div class="cam-view cam-wait"><video muted autoplay playsinline disablepictureinpicture aria-label="${esc(name)}"></video><p class="cam-off-msg">${L('影像暫時無法載入', 'The camera is not responding right now')}</p><p class="cam-load-msg">${L('連線中', 'Connecting')}</p></div><a class="cam-link" href="${esc(url)}" target="_blank" rel="noopener">${L('在新北市網站開啟', 'Open on the New Taipei site')}</a>`;
   openSheet(() => {
     sheetBody.innerHTML = `<p class="kicker">${L('交通攝影機', 'Traffic camera')} · ${esc(id)}</p><h2>${esc(name)}</h2>${media}
       <p class="note">${L('官方公開路況影像，來源：', 'Official public road camera from ')}${esc(L(CAM_SRC[k][0], CAM_SRC[k][1]))}${L('。', '.')}</p>`;
   });
   if (k === 'h') camTimer = setInterval(() => { const im = sheetBody.querySelector('.cam-view img'); if (im) im.src = url + '?t=' + Date.now(); }, 15000);
+  if (k === 'n') playNtpc(id, ++camSeq);
+}
+
+/* New Taipei cameras: the city API gives an FLV live stream URL, played with mpegts.js */
+const MPEGTS = 'https://cdn.jsdelivr.net/npm/mpegts.js@1.8.2/dist/mpegts.js';
+let camPlayer = null, camSeq = 0, mpegtsP = null;
+function stopCamPlayer() {
+  if (!camPlayer) return;
+  try { camPlayer.pause(); camPlayer.unload(); camPlayer.detachMediaElement(); camPlayer.destroy(); } catch (e) {}
+  camPlayer = null;
+}
+function loadMpegts() {
+  if (window.mpegts) return Promise.resolve(window.mpegts);
+  return mpegtsP || (mpegtsP = new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = MPEGTS; s.async = true;
+    s.onload = () => ok(window.mpegts); s.onerror = () => { mpegtsP = null; no(); };
+    document.head.appendChild(s);
+  }));
+}
+async function playNtpc(id, seq) {
+  const box = () => seq === camSeq ? sheetBody.querySelector('.cam-view') : null;
+  const fail = () => { const b = box(); if (b) { b.classList.remove('cam-wait'); b.classList.add('cam-off'); } stopCamPlayer(); };
+  try {
+    const [m, r] = await Promise.all([loadMpegts(), fetch('https://apiatis.ntpc.gov.tw/atis-api/device/queryCCTVURL/' + encodeURIComponent(id)).then(x => x.json())]);
+    const src = r && r.data && r.data.url;
+    const b = box(); if (!b) return;
+    if (!src || !/^https:\/\/[a-z0-9.-]+\.ntpc\.gov\.tw\//.test(src) || !m.getFeatureList().mseLivePlayback) return fail();
+    const v = b.querySelector('video');
+    stopCamPlayer();
+    camPlayer = m.createPlayer({type: 'flv', isLive: true, hasAudio: false, url: src}, {enableStashBuffer: false, liveBufferLatencyChasing: true, lazyLoad: false});
+    camPlayer.on(m.Events.ERROR, fail);
+    camPlayer.attachMediaElement(v); camPlayer.load();
+    v.addEventListener('playing', () => b.classList.remove('cam-wait'), {once: true});
+    const p = camPlayer.play(); if (p && p.catch) p.catch(() => {});
+    setTimeout(() => { if (box() === b && b.classList.contains('cam-wait')) fail(); }, 15000);
+  } catch (e) { fail(); }
 }
 
 /* ---------- places & tour ---------- */

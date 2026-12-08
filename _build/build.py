@@ -82,7 +82,7 @@ BBOX = (121.30, 24.85, 121.80, 25.30)
 def build_cams():
     """cams.json: official public traffic cameras from the national TDX open data platform.
     Row: [id, kind, lon, lat, name, url]; kind t=Taipei City (embeddable live page), f=freeway (MJPEG),
-    h=provincial highway (JPEG snapshot), n=New Taipei (link to the official viewer)."""
+    h=provincial highway (JPEG snapshot), n=New Taipei (FLV live stream via the city API, played with mpegts.js)."""
     rows = []
     try:
         for kind, path in (("t", "City/Taipei"), ("n", "City/NewTaipei"), ("f", "Freeway"), ("h", "Highway")):
@@ -307,7 +307,7 @@ def about_page():
 <li>{zh_en('<b>YouBike 2.0</b>：每個站點目前可借車輛與空位，每 3 分鐘更新。空心紅圈代表沒車可借。', '<b>YouBike 2.0</b>: bikes and free docks at every station, refreshed every 3 minutes. A hollow red ring means no bikes left.')}</li>
 <li>{zh_en('<b>捷運列車</b>：台北捷運沒有公開即時列車位置，所以列車是依營運時間、尖離峰班距與站間距離推算出來的，會像真的列車一樣進站、停靠、出站。', '<b>MRT trains</b>: Taipei Metro does not publish live train positions, so trains are placed from service hours, peak and off-peak headways and distances between stations. They arrive, dwell and depart like the real thing, but they are estimates.')}</li>
 <li>{zh_en('<b>空氣品質</b>：盆地內 36 個格點的美國 AQI 與 PM2.5 模式估計值。', '<b>Air quality</b>: modelled US AQI and PM2.5 at 36 grid points across the basin.')}</li>
-<li>{zh_en('<b>交通攝影機</b>：臺北市、新北市、國道與省道的官方公開路況攝影機，清單來自交通部 TDX 運輸資料流通服務。點一下可看即時影像或快照；新北市的攝影機只能在新北市官方網站開啟。', '<b>Traffic cameras</b>: official public road cameras from Taipei City, New Taipei, the freeways and provincial highways, listed by the national TDX transport data platform. Tap one for its live view or snapshot. New Taipei cameras open on the city&#39;s own site.')}</li>
+<li>{zh_en('<b>交通攝影機</b>：臺北市、新北市、國道與省道的官方公開路況攝影機，清單來自交通部 TDX 運輸資料流通服務。點一下可看即時影像或快照。', '<b>Traffic cameras</b>: official public road cameras from Taipei City, New Taipei, the freeways and provincial highways, listed by the national TDX transport data platform. Tap one for its live view or snapshot.')}</li>
 <li>{zh_en('<b>光線</b>：太陽位置依時間計算，所以黃昏時建築會轉暖，入夜後城市變暗。', '<b>Light</b>: the sun is placed for the time on the clock, so buildings warm at dusk and the city goes dark at night.')}</li>
 </ul>
 <h2>{zh_en('回放一天', 'Replaying a day')}</h2>
@@ -327,7 +327,7 @@ def about_page():
 def privacy_page():
     body = f"""<h1>{zh_en('隱私', 'Privacy')}</h1>
 <p class="lede">{zh_en('Basin 沒有帳號、沒有追蹤碼，也不收集個人資料。', 'Basin has no accounts, no analytics and collects no personal data.')}</p>
-<p>{zh_en('你的瀏覽器會直接向以下服務取得資料，它們會看到你的 IP 位址：OpenFreeMap（地圖圖磚與字型）、jsDelivr（地圖程式）、臺北市資料大平臺的 Azure 儲存空間（公車與 YouBike）、Open-Meteo（空氣與天氣）、GitHub（回放資料）、你點開的交通攝影機所屬機關網站，以及 Buy Me a Coffee 小工具。', 'Your browser fetches data directly from these services, which see your IP address: OpenFreeMap (map tiles and fonts), jsDelivr (map library), the Taipei open data Azure storage (buses and YouBike), Open-Meteo (air and weather), GitHub (replay data), the agency site of any traffic camera you open and the Buy Me a Coffee widget.')}</p>
+<p>{zh_en('你的瀏覽器會直接向以下服務取得資料，它們會看到你的 IP 位址：OpenFreeMap（地圖圖磚與字型）、jsDelivr（地圖與影像播放程式）、臺北市資料大平臺的 Azure 儲存空間（公車與 YouBike）、Open-Meteo（空氣與天氣）、GitHub（回放資料）、你點開的交通攝影機所屬機關網站，以及 Buy Me a Coffee 小工具。', 'Your browser fetches data directly from these services, which see your IP address: OpenFreeMap (map tiles and fonts), jsDelivr (map and video player libraries), the Taipei open data Azure storage (buses and YouBike), Open-Meteo (air and weather), GitHub (replay data), the agency site of any traffic camera you open and the Buy Me a Coffee widget.')}</p>
 <p>{zh_en('語言選擇只存在你自己的瀏覽器（localStorage）。', 'Your language choice is stored only in your own browser (localStorage).')}</p>"""
     write("privacy/index.html", page("privacy/", "隱私｜Basin", "Basin 不收集個人資料。", body))
 
